@@ -41,19 +41,20 @@ public class QdrantServiceImpl implements QdrantService {
   @Override
   public void addDocument(String id, List<Float> vector, String text, Map<String, Object> payload) {
     Map<String, Object> body = Map.of(
-        "ids", List.of(id),
-        "vectors", List.of(vector),
-        "payloads", List.of(Map.of("text", text, "meta", payload))
+        "id", id,
+        "vector", vector,
+        "payload", Map.of("text", text)
+    );
+
+    Map<String, Object> request = Map.of(
+        "points", List.of(body)
     );
 
 
     try {
-      // Cetak body JSON untuk debug
-      String jsonBody = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(body);
-      System.out.println(jsonBody);
-      webClient.post()
-          .uri(baseUrl + "/collections/" + collection + "/points?wait=true")
-          .bodyValue(body)
+      webClient.put()
+          .uri(baseUrl + "/collections/" + collection + "/points")
+          .bodyValue(request)
           .retrieve()
           .bodyToMono(String.class)
           .onErrorResume(e -> {
@@ -70,7 +71,7 @@ public class QdrantServiceImpl implements QdrantService {
 
   @Override
   public List<String> query(List<Float> vector, int topK) {
-    Map<String,Object> body = Map.of("vector", vector, "limit", topK);
+    Map<String,Object> body = Map.of("vector", vector, "limit", topK, "with_payload", true);
     String resp = webClient.post()
         .uri(baseUrl + "/collections/" + collection + "/points/search")
         .bodyValue(body)

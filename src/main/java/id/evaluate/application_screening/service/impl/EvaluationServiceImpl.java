@@ -63,29 +63,72 @@ public class EvaluationServiceImpl implements EvaluationService {
 
       // embed & query Qdrant for relevant contexts
       List<Float> cvVec = geminiService.embedContent(cvText);
-      List<String> cvContexts = qdrantService.query(cvVec, 3);
+      List<String> cvContexts = qdrantService.query(cvVec, 1);
 
       List<Float> repVec = geminiService.embedContent(reportText);
-      List<String> repContexts = qdrantService.query(repVec, 3);
+      List<String> repContexts = qdrantService.query(repVec, 1);
 
-      // build prompts
+      //prompt untuk scoring rubric CV match evaluation
+      List<Float> scoringRubricCvVec = geminiService.embedContent("Scoring Rubric for CV Match Evaluation");
+      List<String> scoringRubricCvContexts = qdrantService.query(scoringRubricCvVec, 1);
+
+      //prompt untuk scoring rubric project evaluation
+      List<Float> scoringRubricProjVec = geminiService.embedContent("Scoring Rubric for Project Deliverable Evaluation");
+      List<String> scoringRubricProjContexts = qdrantService.query(scoringRubricProjVec, 1);
+
+      // build prompts with role definition, structure, and context injection
       String jobDescContext = String.join("\n---\n", cvContexts);
-      String cvPrompt = "Job Description:\n" + jobDescContext + "\n\nCV:\n" + cvText +
-          "\n\nUsing rubric in system, produce JSON {cv_match_rate (0..1), cv_feedback}.";
+      String rubricCvContext = String.join("\n---\n", scoringRubricCvContexts);
+      String cvPrompt =
+          "You are an expert technical recruiter evaluating a candidate's CV against a job description.\n"
+              + "Use the following context and rubric for assessment.\n\n"
+              + "=== Job Description Context ===\n"
+              + jobDescContext
+              + "\n\n=== Candidate CV ===\n"
+              + cvText
+              + "\n\n=== Scoring Rubric ===\n"
+              + rubricCvContext
+              + "\n\nProvide output in strict JSON format:\n"
+              + "{\n"
+              + "  \"cv_match_rate\": <float between 0 and 1>,\n"
+              + "  \"cv_feedback\": \"<concise, specific feedback>\"\n"
+              + "}";
+
       String cvResRaw = geminiService.generateContent(cvPrompt);
+      String cvTextJson = extractJsonFromGeminiResponse(cvResRaw);
 
       String caseContext = String.join("\n---\n", repContexts);
-      String projPrompt = "Case Study Brief:\n" + caseContext + "\n\nProject Report:\n" + reportText +
-          "\n\nUsing rubric in system, produce JSON {project_score (1..5), project_feedback}.";
+      String rubricProjContext = String.join("\n---\n", scoringRubricProjContexts);
+      String projPrompt =
+          "You are an expert evaluator assessing a candidate's project deliverable against a case study brief.\n"
+              + "Use the provided context and rubric to evaluate performance.\n\n"
+              + "=== Case Study Brief Context ===\n"
+              + caseContext
+              + "\n\n=== Project Report ===\n"
+              + reportText
+              + "\n\n=== Scoring Rubric ===\n"
+              + rubricProjContext
+              + "\n\nProvide output in strict JSON format:\n"
+              + "{\n"
+              + "  \"project_score\": <integer between 1 and 5>,\n"
+              + "  \"project_feedback\": \"<clear feedback on strengths and weaknesses>\"\n"
+              + "}";
+
       String projResRaw = geminiService.generateContent(projPrompt);
-
-      // final summary
-      String finalPrompt = "Synthesize the following two JSON evaluations into 3-5 sentence overall summary.\nCV_EVAL:\n"
-          + cvResRaw + "\nPROJECT_EVAL:\n" + projResRaw;
-      String summaryRaw = geminiService.generateContent(finalPrompt);
-
-      String cvTextJson = extractJsonFromGeminiResponse(cvResRaw);
       String projTextJson = extractJsonFromGeminiResponse(projResRaw);
+
+      String finalPrompt =
+          "You are an expert hiring evaluator.\n"
+              + "Synthesize the following two JSON evaluations into a cohesive summary of the candidate's overall performance.\n"
+              + "Include both quantitative and qualitative observations.\n\n"
+              + "=== CV Evaluation ===\n"
+              + cvTextJson
+              + "\n\n=== Project Evaluation ===\n"
+              + projTextJson
+              + "\n\nWrite a concise 3–5 sentence summary highlighting overall suitability.";
+
+      String summaryRaw = geminiService.generateContent(finalPrompt);
+      String summaryText = extractJsonFromGeminiResponse(summaryRaw);
 
       JsonNode cvJson = objectMapper.readTree(cvTextJson);
       JsonNode projJson = objectMapper.readTree(projTextJson);
@@ -95,9 +138,8 @@ public class EvaluationServiceImpl implements EvaluationService {
       result.setCvFeedback(cvJson.path("cv_feedback").asText());
       result.setProjectScore(projJson.path("project_score").asDouble());
       result.setProjectFeedback(projJson.path("project_feedback").asText());
-      result.setOverallSummary(summaryRaw);
+      result.setOverallSummary(summaryText);
 
-      // 🔹 Simpan ke job MongoDB
       job.setResult(result);
       job.setStatus(JobStatus.COMPLETED);
       job.setUpdatedAt(LocalDateTime.now());

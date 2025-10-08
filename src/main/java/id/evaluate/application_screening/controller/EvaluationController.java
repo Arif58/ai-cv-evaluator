@@ -25,7 +25,7 @@ public class EvaluationController {
   @PostMapping("/evaluate")
   public JobStatusResponse evaluate(@RequestBody EvaluationRequest request) {
     EvaluationJob job = evaluationService.createJob(request);
-
+    jobProducer.sendMessage(topic, job.getId());
     return JobStatusResponse.builder()
         .id(job.getId())
         .status(job.getStatus().name())
@@ -35,10 +35,5 @@ public class EvaluationController {
   @GetMapping("/result/{id}")
   public JobStatusResponse getResult(@PathVariable String id) {
     return evaluationService.getJob(id);
-  }
-
-  @PostMapping("/evaluate/{id}")
-  public void processEvaluate(@PathVariable String id) {
-    evaluationService.processEvaluation(id);
   }
 }
