@@ -1,7 +1,9 @@
 version: '3.9'
+
 services:
+
   qdrant:
-    image: qdrant/qdrant
+    image: qdrant/qdrant:latest
     container_name: qdrant
     ports:
       - "6333:6333"   # REST API
@@ -10,5 +12,84 @@ services:
       - qdrant_storage:/qdrant/storage
     restart: unless-stopped
 
+  mongodb:
+    image: mongo:7.0
+    container_name: mongodb_evaluation
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+      MONGO_INITDB_DATABASE: rakamin
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+
+      # ✅ DUA listener: satu untuk antar-container, satu untuk host
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+
+      # Mapping protokol
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+
+      # Small cluster setup
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+      # Increase max message size if needed
+      KAFKA_MESSAGE_MAX_BYTES: 209715200
+      KAFKA_REPLICA_FETCH_MAX_BYTES: 209715200
+      KAFKA_FETCH_MESSAGE_MAX_BYTES: 209715200
+
+      # Fix advertised host name
+      KAFKA_ADVERTISED_HOST_NAME: kafka
+
+    depends_on:
+      - zookeeper
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spring-app
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://admin:admin123@mongodb:27017/rakamin?authSource=admin
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: evaluation-jobs
+      GEMINI_API_KEY: AIzaSyBDAa0u8dOV9zKJvrapEVSGMdHaHjXP8Ak
+      GEMINI_URL: https://generativelanguage.googleapis.com/v1beta/models
+      QDRANT_BASE_URL: http://qdrant:6333
+      QDRANT_COLLECTION: evaluator_docs
+      QDRANT_VECTOR_SIZE: 3072
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      - mongodb
+      - kafka
+      - qdrant
+    restart: unless-stopped
+
 volumes:
   qdrant_storage:
+  mongodb_data:

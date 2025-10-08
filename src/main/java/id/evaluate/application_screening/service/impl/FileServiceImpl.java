@@ -27,7 +27,7 @@ public class FileServiceImpl implements FileService {
         throw new RuntimeException("Invalid file type. Only PDF files are allowed.");
       }
 
-      String uploadDir = "/Users/rivaldyarif/Downloads/Rakamin/application-screening/uploads/"+type+"/";
+      String uploadDir = "/app/uploads/" + type + "/";
       File directory = new File(uploadDir);
 
       // extension file

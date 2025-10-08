@@ -1,21 +1,22 @@
-# Stage 1: Build
-FROM eclipse-temurin:21-jdk AS builder
+FROM maven:3.9.6-eclipse-temurin-21 AS builder
 WORKDIR /app
 
-# Copy semua file
-COPY . .
+# Copy pom.xml dan unduh dependency terlebih dahulu
+COPY pom.xml .
+RUN mvn dependency:go-offline -B
 
-# Build aplikasi (pakai Maven wrapper)
-RUN ./mvnw clean package -DskipTests
+# Copy source code dan build aplikasi
+COPY src ./src
+RUN mvn clean package -DskipTests
 
-# Stage 2: Run
-FROM eclipse-temurin:21-jre
+
+FROM eclipse-temurin:21-jdk
 WORKDIR /app
 
-# Copy hasil build dari stage 1
+# Copy hasil build dari stage sebelumnya
 COPY --from=builder /app/target/*.jar app.jar
 
-# Expose port 8080 (default Spring Boot)
+# Expose port
 EXPOSE 8080
 
 # Jalankan aplikasi

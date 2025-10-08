@@ -22,7 +22,7 @@ public class QdrantInitializer implements CommandLineRunner {
   public void run(String... args) throws Exception {
     qdrantService.createCollectionIfNotExist();
 
-    Path docs = Path.of("/Users/rivaldyarif/Downloads/Rakamin/application-screening/uploads/internal");
+    Path docs = Path.of("/app/uploads/internal");
     String jobDescriptionFilePath = docs + "/Job Description.pdf";
     String caseStudyBriefFilePath = docs + "/Case Study Brief.pdf";
     String scoringRubricFilePath = docs + "/Scoring Rubric.pdf";

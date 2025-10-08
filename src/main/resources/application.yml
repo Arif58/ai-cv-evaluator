@@ -1,21 +1,20 @@
 spring:
   data:
     mongodb:
-      uri: mongodb://admin:admin123@localhost:27017/rakamin?authSource=admin
-
-kafka:
-  topic: evaluation-jobs
-  bootstrap-servers: localhost:9092
-  consumer:
-    group-id: evaluator-group
-    auto-offset-reset: earliest
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://admin:admin123@localhost:27017/rakamin?authSource=admin}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: evaluator-group
+      auto-offset-reset: earliest
 
 qdrant:
-  base-url: http://localhost:6333
+  base-url: ${QDRANT_BASE_URL:http://localhost:6333}
   collection: evaluator_docs
   vector-size: 3072
+
 gemini:
   api:
-    key: AIzaSyBDAa0u8dOV9zKJvrapEVSGMdHaHjXP8Ak
+    key: ${GEMINI_API_KEY:}
   model: gemini-2.5-flash
-  url: https://generativelanguage.googleapis.com/v1beta/models
+  url: ${GEMINI_URL:https://generativelanguage.googleapis.com/v1beta/models}
