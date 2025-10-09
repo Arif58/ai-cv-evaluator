@@ -77,7 +77,7 @@ services:
       SPRING_DATA_MONGODB_URI: mongodb://admin:admin123@mongodb:27017/rakamin?authSource=admin
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KAFKA_TOPIC: evaluation-jobs
-      GEMINI_API_KEY: AIzaSyBDAa0u8dOV9zKJvrapEVSGMdHaHjXP8Ak
+      GEMINI_API_KEY: <YOUR_GEMINI_API_KEY_HERE>
       GEMINI_URL: https://generativelanguage.googleapis.com/v1beta/models
       QDRANT_BASE_URL: http://qdrant:6333
       QDRANT_COLLECTION: evaluator_docs

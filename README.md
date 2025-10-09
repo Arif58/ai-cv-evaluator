@@ -47,7 +47,7 @@ Simplifies the development and deployment setup — all services (MongoDB, Kafka
 ## Usage
 ### Prerequisites
 - Docker & Docker Compose installed 
-- Gemini API Key (place in .env or pass directly in docker-compose.yml)
+- **Gemini API Key** (pass directly in docker-compose.yml)
 
 ### How to Run
 #### Build and start services
